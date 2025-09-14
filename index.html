@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="mn">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1"/>
+<title>Sleep Sky — Deluxe</title>
+
+<!-- PWA Links -->
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0b0f14">
+<link rel="icon" href="icon-192.png">
+
+<style>
+  :root{--bg:#0b0f14;--fg:#cdd6f4;--muted:#94a3b8;}
+  body{margin:0;height:100vh;background:#0b0f14;color:var(--fg);
+    font-family:system-ui,Roboto,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent}
+  canvas{position:absolute;inset:0}
+  .wrap{position:relative;height:100%;display:flex;align-items:center;justify-content:center}
+  h1{position:absolute;top:14px;left:0;right:0;text-align:center;font-size:16px;opacity:.85}
+  .dnd{position:absolute;top:40px;right:10px;font-size:11px;opacity:.7}
+  .am{position:absolute;top:40px;left:10px;font-size:11px;opacity:.7;cursor:pointer}
+  .breath{position:absolute;top:calc(50% - 140px);left:50%;transform:translate(-50%,-50%);
+    width:180px;height:180px;border-radius:50%;border:1px solid rgba(148,163,184,.2);
+    display:flex;align-items:center;justify-content:center;
+    box-shadow:0 0 40px 0 rgba(167,139,250,.07),inset 0 0 40px 0 rgba(125,211,252,.06)}
+  .breath .dot{width:14px;height:14px;border-radius:50%;
+    background:radial-gradient(circle,#e0f2fe,#60a5fa);
+    box-shadow:0 0 16px 4px rgba(96,165,250,.55)}
+  .hint{position:absolute;top:calc(50%+80px);left:0;right:0;text-align:center;font-size:13px;opacity:.8}
+  .note{position:absolute;bottom:70px;left:0;right:0;text-align:center;font-size:12px;opacity:.7}
+  .panel{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);
+    background:rgba(2,6,23,.55);backdrop-filter:blur(6px);
+    border:1px solid rgba(148,163,184,.15);border-radius:12px;
+    padding:8px;display:flex;flex-wrap:wrap;gap:12px;justify-content:center}
+  button,select,input[type="range"]{background:#0b1220;color:var(--fg);border:1px solid rgba(148,163,184,.25);
+    border-radius:10px;padding:6px 10px;font-size:13px}
+  button{cursor:pointer}
+  .chip{font-size:12px;opacity:.9}
+  .label{font-size:12px;color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <canvas id="sky"></canvas>
+  <h1>🌌 Sleep Sky — Deluxe</h1>
+  <div class="dnd">🔕 Do Not Disturb асаагаарай</div>
+  <div class="am" id="amoledToggle">🖤 AMOLED Black</div>
+
+  <!-- Breathing circle -->
+  <div class="breath" id="breath"><div class="dot"></div></div>
+  <div class="hint" id="hint">Амьсгал: 4 ⟶ 7 ⟶ 8</div>
+  <div class="note">✨ Дэлгэц дээр дарвал од гялалзана</div>
+
+  <!-- Controls -->
+  <div class="panel">
+    <div>
+      <span class="label">⏱️ Timer:</span>
+      <button class="chip" data-min="10">10m</button>
+      <button class="chip" data-min="20">20m</button>
+      <button class="chip" data-min="30">30m</button>
+      <button class="chip" data-min="45">45m</button>
+      <button class="chip" data-min="60">60m</button>
+    </div>
+    <div>
+      <span class="label">🎵 Sound:</span>
+      <select id="soundSelect">
+        <option value="rain">🌧 Rain</option>
+        <option value="ocean">🌊 Ocean Waves</option>
+        <option value="forest">🌲 Forest Night</option>
+        <option value="fire">🔥 Campfire</option>
+      </select>
+      <button id="toggleBtn">▶️ Play</button>
+      <span class="label">🔊</span>
+      <input id="vol" type="range" min="0" max="1" step="0.01" value="0.4"/>
+    </div>
+    <div>
+      <span class="label">🌫️ Stars:</span>
+      <input id="intensity" type="range" min="50" max="250" value="160"/>
+    </div>
+  </div>
+</div>
+
+<audio id="audio" loop crossorigin="anonymous"></audio>
+
+<script>
+  // AMOLED toggle
+  const amoledToggle=document.getElementById('amoledToggle');
+  let amoled=false;
+  amoledToggle.addEventListener('click',()=>{
+    amoled=!amoled;
+    document.body.style.background=amoled?'#000':'#0b0f14';
+  });
+
+  // Starry sky
+  const cvs=document.getElementById("sky"),ctx=cvs.getContext("2d");
+  function fit(){cvs.width=innerWidth;cvs.height=innerHeight}
+  addEventListener("resize",fit);fit();
+  let STAR_COUNT=160,stars=[];
+  function makeStar(){return{x:Math.random()*cvs.width,y:Math.random()*cvs.height,r:Math.random()*1.5+0.3,a:Math.random()*6,s:0.001+Math.random()*0.001}}
+  function regen(){stars=[];for(let i=0;i<STAR_COUNT;i++)stars.push(makeStar())}
+  regen();
+  function draw(){ctx.clearRect(0,0,cvs.width,cvs.height);for(const s of stars){s.a+=s.s;let tw=Math.sin(s.a)*0.5;ctx.beginPath();ctx.fillStyle=`rgba(255,255,255,${0.2+tw*0.2})`;ctx.arc(s.x,s.y,s.r*(1+tw*0.3),0,6.28);ctx.fill()}requestAnimationFrame(draw)};draw();
+  cvs.addEventListener('pointerdown',e=>{for(let i=0;i<8;i++){setTimeout(()=>{ctx.beginPath();ctx.fillStyle='rgba(255,255,255,.1)';ctx.arc(e.clientX+(Math.random()*8-4),e.clientY+(Math.random()*8-4),Math.random()*2+0.5,0,6.28);ctx.fill()},i*15)}});
+
+  // Breathing (4-7-8)
+  const breath=document.getElementById('breath'),hint=document.getElementById('hint'),dot=breath.querySelector('.dot');
+  const phases=[{name:'Амьсгаа АВ',dur:4000,scale:1.12},{name:'БАРЬ',dur:7000,scale:1.12},{name:'Амьсгаа ГАРГА',dur:8000,scale:0.82}];
+  let phaseIndex=0;
+  function nextPhase(){const p=phases[phaseIndex];hint.textContent=`Амьсгал: ${p.name}`;
+    breath.animate([{transform:'translate(-50%,-50%) scale(1.0)'},{transform:`translate(-50%,-50%) scale(${p.scale})`}],{duration:p.dur,easing:'ease-in-out',fill:'forwards'});
+    dot.animate([{transform:'scale(1)'},{transform:`scale(${p.name==='Амьсгаа ГАРГА'?0.9:1.15})`}],{duration:p.dur,easing:'ease-in-out',fill:'forwards'});
+    setTimeout(()=>{phaseIndex=(phaseIndex+1)%phases.length;nextPhase()},p.dur)}
+  nextPhase();
+
+  // Sounds
+  const audio=document.getElementById("audio");
+  const sounds={
+    rain:"https://cdn.pixabay.com/download/audio/2021/08/04/audio_9f5f7f7c1a.mp3?filename=gentle-rain-ambient-6101.mp3",
+    ocean:"https://cdn.pixabay.com/download/audio/2021/09/17/audio_b4c447ddb0.mp3?filename=ocean-waves-ambient-9061.mp3",
+    forest:"https://cdn.pixabay.com/download/audio/2022/03/15/audio_f58e9cf61c.mp3?filename=forest-night-crickets-112191.mp3",
+    fire:"https://cdn.pixabay.com/download/audio/2021/09/01/audio_2e50d7e42a.mp3?filename=campfire-crackling-ambient-7424.mp3"
+  };
+  const select=document.getElementById("soundSelect"),vol=document.getElementById("vol"),toggleBtn=document.getElementById("toggleBtn");
+
+  audio.volume=+vol.value;
+  audio.src=sounds["rain"];
+  let playing=false;
+
+  toggleBtn.addEventListener("click", () => {
+    if (!playing) {
+      audio.play().then(()=>{
+        playing=true;
+        toggleBtn.textContent="⏹ Stop";
+      }).catch(err=>{
+        console.log("Play blocked",err);
+        toggleBtn.textContent="⚠️ Дарж асаана уу";
+      });
+    } else {
+      audio.pause();
+      playing=false;
+      toggleBtn.textContent="▶️ Play";
+    }
+  });
+
+  select.addEventListener("change",()=>{
+    audio.src=sounds[select.value];
+    if(playing){
+      audio.play().catch(err=>console.log("Play blocked after change",err));
+    }
+  });
+
+  vol.addEventListener("input",()=>audio.volume=+vol.value);
+
+  // Timer fade out
+  const btns=document.querySelectorAll(".chip[data-min]");
+  let timerId=null,fadeId=null;
+  btns.forEach(b=>b.addEventListener("click",()=>{
+    const m=+b.dataset.min;
+    if(timerId)clearTimeout(timerId);if(fadeId)cancelAnimationFrame(fadeId);
+    if(audio.paused){
+      audio.play().then(()=>{playing=true;toggleBtn.textContent="⏹ Stop";})
+      .catch(e=>console.log("Play blocked at timer start",e));
+    }
+    timerId=setTimeout(()=>fadeOut(12_000),m*60*1000-12_000);
+    b.textContent=`⏳ ${m}m`;
+    setTimeout(()=>b.textContent=`${m}m`,1000);
+  }));
+
+  function fadeOut(ms){
+    const start=performance.now(),startVol=audio.volume;
+    function step(t){
+      const k=Math.min(1,(t-start)/ms);
+      audio.volume=startVol*(1-k);
+      if(k<1){
+        fadeId=requestAnimationFrame(step);
+      }else{
+        audio.pause();
+        playing=false;
+        toggleBtn.textContent="▶️ Play";
+        audio.volume=+vol.value;
+      }
+    }
+    fadeId=requestAnimationFrame(step);
+  }
+
+  // Intensity control
+  document.getElementById("intensity").addEventListener("input",e=>{
+    STAR_COUNT=+e.target.value;
+    regen();
+  });
+</script>
+
+<!-- Service Worker Register -->
+<script>
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("service-worker.js")
+      .then(() => console.log("✅ Service Worker registered"))
+      .catch(err => console.log("❌ SW registration failed:", err));
+  }
+</script>
+</body>
+</html>
